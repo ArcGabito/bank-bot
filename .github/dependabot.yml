@@ -12,6 +12,9 @@ updates:
   - package-ecosystem: docker-compose
     directory: /
     schedule: {interval: weekly, day: monday}
+  - package-ecosystem: docker-compose
+    directory: /deploy/vps
+    schedule: {interval: weekly, day: monday}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly, day: monday}
