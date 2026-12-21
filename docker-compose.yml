@@ -34,7 +34,11 @@ x-app: &app
     BANKBOT_SCHEDULE_BACKUP: "off"
     BANKBOT_RUN_BACKUP: "false"
   healthcheck:
-    disable: true
+    test: ["CMD", "python", "-c", "from bankbot.context import AppContext; ctx=AppContext(); ctx.ensure_schema(migrate=False); ctx.queue.ping(); ctx.close()"]
+    interval: 45s
+    start_period: 20s
+    timeout: 10s
+    retries: 3
 
 services:
   sqlserver:
