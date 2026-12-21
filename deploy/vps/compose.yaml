@@ -1,0 +1,98 @@
+name: bankbot-vps
+
+x-sql: &sql
+  BANKBOT_DB_AUTH: sql
+  BANKBOT_DB_SERVER: ${BANKBOT_DB_SERVER:?Define el servidor SQL externo}
+  BANKBOT_DB_NAME: ${BANKBOT_DB_NAME:?Define la base de datos}
+  BANKBOT_DB_PORT: ${BANKBOT_DB_PORT:-1433}
+  BANKBOT_DB_ENCRYPT: "true"
+  BANKBOT_DB_TRUST_CERT: "false"
+  BANKBOT_AUTO_MIGRATE: "false"
+
+x-runtime: &runtime
+  image: ${BANKBOT_IMAGE:?Usa la imagen por digest}
+  restart: unless-stopped
+  stop_grace_period: 90s
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  volumes:
+    - data:/data
+  depends_on:
+    redis: {condition: service_healthy}
+  environment:
+    <<: *sql
+    BANKBOT_DB_USER: ${BANKBOT_DB_USER:?Falta el usuario SQL}
+    BANKBOT_DB_PASSWORD: ${BANKBOT_DB_PASSWORD:?Falta la contraseña SQL}
+    BANKBOT_QUEUE_BACKEND: redis
+    BANKBOT_REDIS_URL: redis://:${REDIS_PASSWORD:?Usa una contraseña hexadecimal}@redis:6379/0
+    BANKBOT_PUBLIC_URL: https://${BANKBOT_DOMAIN:?Falta el dominio}
+    BANKBOT_SERVE_COOKIE_SECURE: "true"
+    BANKBOT_API_DOCS: "false"
+    BANKBOT_SCHEDULE_CYCLE: "${BANKBOT_SCHEDULE_CYCLE:-*/30 * * * *}"
+    BANKBOT_SCHEDULE_MATCH: "off"
+    BANKBOT_SCHEDULE_COLLECT: "off"
+    BANKBOT_SCHEDULE_REPORT: "off"
+    BANKBOT_SCHEDULE_INVOICEBOT: "off"
+    BANKBOT_SCHEDULE_BACKUP: "off"
+    BANKBOT_RUN_BACKUP: "false"
+    BANKBOT_INVOICEBOT_URL: ${BANKBOT_INVOICEBOT_URL:-}
+    BANKBOT_INVOICEBOT_API_KEY: ${BANKBOT_INVOICEBOT_API_KEY:-}
+  healthcheck:
+    test: ["CMD", "python", "-c", "from bankbot.context import AppContext; ctx=AppContext(); ctx.ensure_schema(migrate=False); ctx.queue.ping(); ctx.close()"]
+    interval: 45s
+    start_period: 20s
+    timeout: 10s
+
+services:
+  migrate:
+    profiles: [tools]
+    image: ${BANKBOT_IMAGE}
+    command: ["db", "migrate"]
+    environment:
+      <<: *sql
+      BANKBOT_DB_USER: ${BANKBOT_MIGRATION_USER:-}
+      BANKBOT_DB_PASSWORD: ${BANKBOT_MIGRATION_PASSWORD:-}
+    healthcheck: {disable: true}
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    command: ["sh", "-ec", 'exec docker-entrypoint.sh redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$$REDISCLI_AUTH"']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+  api:
+    <<: *runtime
+    command: ["serve"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=4)"]
+      interval: 15s
+      start_period: 20s
+      timeout: 5s
+  worker:
+    <<: *runtime
+    command: ["worker", "--queues", "ingest,match,default"]
+  scheduler:
+    <<: *runtime
+    command: ["scheduler"]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+    environment:
+      BANKBOT_DOMAIN: ${BANKBOT_DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+volumes:
+  data:
+  redis-data:
+  caddy-data:
+  caddy-config:

@@ -321,7 +321,7 @@ def load_config(
             name=overrides.get("db_name") or r.text("BANKBOT_DB_NAME", "bankbot") or "bankbot",
             auth=r.choice(
                 "BANKBOT_DB_AUTH",
-                "sql" if db_user else "windows",
+                "sql",
                 ("sql", "windows", "managed-identity"),
             ),
             user=db_user,

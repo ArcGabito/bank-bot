@@ -3,8 +3,7 @@
 Admite tres formas de autenticación:
 
 - ``sql``: usuario y contraseña de SQL Server (BANKBOT_DB_USER / _PASSWORD).
-- ``windows``: seguridad integrada (Trusted_Connection), p. ej. ``TUF-F16\\GABODB``
-  con la cuenta de Windows que ejecuta el bot o una cuenta de servicio (gMSA).
+- ``windows``: compatibilidad con conexiones SQL integradas (Trusted_Connection).
 - ``managed-identity``: identidad administrada de Azure (Container Apps, VM) contra
   Azure SQL Database, sin contraseñas.
 
@@ -173,7 +172,7 @@ def build_target(
                 which = "BANKBOT_DB_ADMIN_USER/_PASSWORD" if admin else "BANKBOT_DB_USER/_PASSWORD"
                 raise ConfigError(
                     f"Falta el usuario o la contraseña de SQL Server ({which}), o usa "
-                    "BANKBOT_DB_AUTH=windows para la seguridad integrada de Windows"
+                    "BANKBOT_DB_AUTH=managed-identity en Azure"
                 )
             parts["uid"] = user
             parts["pwd"] = password
