@@ -3,7 +3,7 @@
 Una tarea es una función ``handler(ctx, payload) -> resultado`` con su cola. El
 mismo código corre en dos modos (BANKBOT_QUEUE_BACKEND):
 
-- ``inline``: el trabajo se ejecuta en el proceso que lo encola (CLI, Windows, pruebas).
+- ``inline``: el trabajo se ejecuta en el proceso que lo encola (CLI y pruebas).
 - ``redis``: el trabajo se publica en Redis y lo ejecuta un ``bankbot worker``
   (Dramatiq), que puede escalar a varias réplicas.
 

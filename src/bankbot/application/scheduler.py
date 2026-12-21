@@ -10,7 +10,7 @@ a la vez (aunque haya varias réplicas o un Container Apps Job se solape):
 3. Publica los trabajos que quedaron sin enviar y los reintentos vencidos.
 
 `bankbot scheduler` repite el tick cada 30 s (VPS); `bankbot schedule tick`
-hace uno y termina (Container Apps Job programado o tarea de Windows).
+hace uno y termina (Job programado de Azure Container Apps).
 """
 
 from __future__ import annotations

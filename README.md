@@ -21,9 +21,21 @@
 
 El entorno incluido es de **desarrollo para una empresa**. El aislamiento multiempresa, los pagos con doble aprobación, las cobranzas y la proyección de caja están en el [roadmap](ROADMAP.md). BankBot no ordena transferencias bancarias.
 
+## Despliegue en Linux
+
+Los dos destinos de producción previstos usan la misma imagen `linux/amd64` publicada en GHCR. Promueve cada versión por digest. El flujo de CI valida las plantillas y publica la imagen. La activación en cada entorno es manual.
+
+| Entorno | Servicios y acceso |
+| --- | --- |
+| [VPS Linux](docs/despliegue-vps.md) | Compose con Caddy para HTTPS, SQL Server externo, Redis persistente y un volumen compartido. |
+| [Azure Container Apps](docs/despliegue-azure.md) | Bicep para API interna, worker, migración y programador. Requiere Azure SQL, Redis, Azure Files, identidades administradas, Key Vault y ACR existentes. |
+| Desarrollo local | Compose en la raíz del repositorio, con SQL Server Developer y acceso por localhost. |
+
+Las plantillas requieren validación en el destino antes de operar con datos reales. La instalación admite una empresa. Consulta los [controles de salida a producción](ROADMAP.md).
+
 ## Inicio rápido
 
-Necesitas Linux o WSL con Bash, OpenSSL, Docker y Compose v2 o posterior, en un equipo compatible con SQL Server 2022 para Linux x86-64. El entorno inicia SQL Server Developer con `ACCEPT_EULA=Y`. Usa datos ficticios.
+Para desarrollo necesitas Linux con Bash, OpenSSL, Docker y Compose v2 o posterior, en un equipo compatible con SQL Server 2022 para Linux x86-64. El entorno inicia SQL Server Developer con `ACCEPT_EULA=Y`. Usa datos ficticios.
 
 ```bash
 git clone https://github.com/ArcGabito/bank-bot.git
@@ -142,9 +154,9 @@ curl -fsS -H "Authorization: Bearer $BANKBOT_API_KEY" http://127.0.0.1:4318/api/
 
 Python 3.13 y uv con [dependencias bloqueadas](uv.lock). La [guía de contribución](CONTRIBUTING.md) describe cómo ejecutar las pruebas contra SQL Server y Redis.
 
-[GitHub Actions](.github/workflows/ci.yml) ejecuta Ruff, mypy, pytest en Linux y Windows, arranque de Compose, análisis de la imagen con Trivy e inventario de componentes SPDX. Cada push validado a `main` publica en `ghcr.io/arcgabito/bank-bot` la imagen probada con etiquetas del SHA completo y `latest`. [Dependabot](.github/dependabot.yml) revisa semanalmente uv, Docker, Compose y Actions.
+[GitHub Actions](.github/workflows/ci.yml) ejecuta Ruff, mypy, pytest en Linux, arranque de Compose, validación de VPS y Azure, análisis de la imagen con Trivy e inventario de componentes SPDX. Cada push validado a `main` publica en `ghcr.io/arcgabito/bank-bot` la imagen probada con etiquetas del SHA completo y `latest`. [Dependabot](.github/dependabot.yml) revisa semanalmente uv, Docker, Compose y Actions.
 
-Consulta la [política de seguridad](SECURITY.md) para reportes privados y el [plan por fases](ROADMAP.md) para los despliegues futuros.
+Consulta la [política de seguridad](SECURITY.md) para reportes privados y el [plan por fases](ROADMAP.md) para los hitos de operación y recuperación.
 
 ## Licencia
 

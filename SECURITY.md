@@ -17,6 +17,6 @@ La referencia de mantenimiento es [main](https://github.com/ArcGabito/bank-bot/t
 
 ## Operación local
 
-Compose está destinado a desarrollo con datos ficticios. Mantén el acceso en localhost. El modelo actual comparte la base entre los usuarios de cada instalación y todavía carece de aislamiento multiempresa. Para un despliegue empresarial revisa los controles pendientes del [plan](ROADMAP.md), incluido el acceso por empresa, la gestión de secretos y la restauración de copias.
+El Compose de la raíz está destinado a desarrollo con datos ficticios. Mantén el acceso en localhost. El modelo actual comparte la base entre los usuarios de cada instalación y todavía carece de aislamiento multiempresa. Las plantillas de [VPS Linux](docs/despliegue-vps.md) y [Azure Container Apps](docs/despliegue-azure.md) separan la migración del servicio. Antes de operar revisa los controles pendientes del [plan](ROADMAP.md), incluido el acceso por empresa, la gestión de secretos y la restauración de copias.
 
 Si una credencial se expone, revócala en su origen, actualiza los procesos afectados y revisa el historial de acceso. Conserva las evidencias en un lugar restringido y avisa al responsable de la instalación.
