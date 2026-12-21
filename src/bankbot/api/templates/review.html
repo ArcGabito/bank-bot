@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf }}">
+  <title>BankBot · Conciliación</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <strong>BankBot</strong>
+    <nav class="tabs" id="tabs">
+      <button data-view="proposed" class="active">Propuestas</button>
+      <button data-view="unmatched">Sin conciliar</button>
+      <button data-view="items">Partidas abiertas</button>
+      <button data-view="matched">Conciliados</button>
+    </nav>
+    <span class="spacer"></span>
+    <a class="button" id="report-link" href="#">Informe del mes</a>
+    <button id="match-button">Conciliar ahora</button>
+    <span class="muted">{{ user.display_name }}</span>
+    <button id="logout">Salir</button>
+  </header>
+  <main class="single">
+    <div id="summary" class="muted small"></div>
+    <table class="grid" id="grid"></table>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="/static/review.js"></script>
+</body>
+</html>
