@@ -35,7 +35,7 @@ Las plantillas requieren validación en el destino antes de operar con datos rea
 
 ## Inicio rápido
 
-Para desarrollo necesitas Linux con Bash, OpenSSL, Docker y Compose v2 o posterior, en un equipo compatible con SQL Server 2022 para Linux x86-64. El entorno inicia SQL Server Developer con `ACCEPT_EULA=Y`. Usa datos ficticios.
+Para desarrollo necesitas Linux con Bash, OpenSSL, Docker y Compose v2 o posterior, en un equipo compatible con SQL Server 2025 para Linux x86-64. El entorno inicia SQL Server Developer con `ACCEPT_EULA=Y`. Usa datos ficticios.
 
 ```bash
 git clone https://github.com/ArcGabito/bank-bot.git
@@ -48,6 +48,16 @@ docker compose exec api bankbot user add tesoreria
 Guarda la contraseña que muestra el último comando una sola vez. Abre [la bandeja de revisión](http://127.0.0.1:4318/) o [la documentación de la API](http://127.0.0.1:4318/docs).
 
 El script genera `.env` con secretos aleatorios si todavía no existe. Si ya preparaste un archivo desde [.env.example](.env.example), completa las tres contraseñas antes de arrancar. Usa una contraseña hexadecimal para Redis. El proceso `migrate` crea la base y el usuario de aplicación, aplica el esquema y termina con código 0. Los servicios permanentes son `api`, `worker`, `scheduler`, `redis` y `sqlserver`.
+
+### Instalaciones existentes con SQL Server 2022
+
+Antes de reiniciar una instalación creada con SQL Server 2022, conserva la configuración y verifica tus copias de seguridad. Para seguir usando la base existente, añade esta línea a tu `.env` local antes de ejecutar Compose.
+
+```dotenv
+COMPOSE_FILE=docker-compose.yml:deploy/local/sql2022.yaml
+```
+
+Con el proyecto predeterminado, esta opción mantiene el volumen `bankbot_sql-data` y la imagen de 2022. Las instalaciones nuevas usan SQL Server 2025 con el volumen `bankbot_sql-data-2025`. La actualización del código no migra datos entre volúmenes. Para cambiar de versión, ensaya la restauración en una instancia independiente y comprueba los saldos antes de cambiar el entorno. El VPS y Azure usan bases externas.
 
 ### Primer ciclo con datos ficticios
 

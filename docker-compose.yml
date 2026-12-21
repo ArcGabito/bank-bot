@@ -107,3 +107,4 @@ volumes:
   bankbot-data:
   redis-data:
   sql-data:
+    name: ${COMPOSE_PROJECT_NAME}_sql-data-2025

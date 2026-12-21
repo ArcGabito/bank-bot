@@ -1,0 +1,7 @@
+# Compatibilidad con el volumen original de desarrollo. Usar junto al Compose raíz.
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+volumes:
+  sql-data:
+    name: ${COMPOSE_PROJECT_NAME}_sql-data
