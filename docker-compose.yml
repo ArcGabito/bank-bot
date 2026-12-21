@@ -42,7 +42,7 @@ x-app: &app
 
 services:
   sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: mcr.microsoft.com/mssql/server:2025-latest
     restart: unless-stopped
     environment:
       ACCEPT_EULA: "Y"
