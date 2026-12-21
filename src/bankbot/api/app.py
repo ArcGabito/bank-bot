@@ -2,7 +2,6 @@
 
 import json
 import secrets
-import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
@@ -143,7 +142,6 @@ def create_app(context: AppContext | None = None) -> FastAPI:
     )
     app.state.context = ctx
     app.state.throttle = LoginThrottle()
-    app.state.run_thread = None
     app.add_middleware(SecurityHeaders)
     app.mount("/static", StaticFiles(directory=_HERE / "static"), name="static")
     templates = Jinja2Templates(directory=_HERE / "templates")
@@ -180,7 +178,8 @@ def create_app(context: AppContext | None = None) -> FastAPI:
     def readyz() -> Response:
         try:
             status = schema_status(ctx.db)
-            ready = not status["pending"]
+            ctx.queue.ping()
+            ready = not status["pending"] and not status["ahead"]
             return ApiResponse(
                 {"status": "ok" if ready else "migrating", "schema": status},
                 status_code=200 if ready else 503,
@@ -362,20 +361,22 @@ def create_app(context: AppContext | None = None) -> FastAPI:
         return {"items": ctx.repository.list_bot_runs(20)}
 
     @app.post("/api/v1/runs", tags=["bot"], status_code=202)
-    def start_run(_: Writer) -> dict[str, str]:
-        current: threading.Thread | None = app.state.run_thread
-        if current is not None and current.is_alive():
-            raise HTTPException(409, "Ya hay un ciclo en curso")
+    def start_run(principal: Writer) -> dict[str, Any]:
+        job = ctx.jobs.enqueue(
+            "bot.cycle",
+            {"trigger": "api"},
+            dedupe_key="schedule:cycle",
+            created_by=principal.signature,
+        )
+        return {"job_id": job.id, "created": job.created}
 
-        def work() -> None:
-            try:
-                ctx.run_cycle(trigger="api")
-            except Exception as error:
-                ctx.logger.warning("ciclo lanzado desde la API: %s", error_message(error))
-
-        thread = threading.Thread(target=work, name="bankbot-run", daemon=True)
-        app.state.run_thread = thread
-        thread.start()
-        return {"status": "started"}
+    @app.get("/api/v1/jobs/{job_id}", tags=["bot"])
+    def job_status(job_id: int, _: Auth) -> dict[str, Any]:
+        job = ctx.job_repository.get(job_id)
+        if not job:
+            raise HTTPException(404, "Trabajo desconocido")
+        return {
+            k: job[k] for k in ("id", "task", "status", "attempts", "created_at", "finished_at")
+        }
 
     return app

@@ -1,6 +1,6 @@
 """Cola de trabajos sobre Redis con Dramatiq.
 
-Cada cola de BankBot (ingest, extract, sunat, default) tiene un actor genérico
+Cada cola de BankBot (ingest, match, default) tiene un actor genérico
 que recibe el id de un trabajo y llama a ``Jobs.execute``. Los reintentos de las
 tareas los decide BankBot (tabla ``jobs``, espera exponencial); los de
 Dramatiq solo cubren fallos de infraestructura (p. ej. SQL Server caído al

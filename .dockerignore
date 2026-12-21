@@ -34,3 +34,7 @@ scripts/
 *.bak
 *.pem
 *.pfx
+.aws/
+.agents/
+.codex/
+*.key

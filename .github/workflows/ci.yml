@@ -1,0 +1,152 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync mypy
+      - run: |
+          bash -n scripts/setup-local.sh
+          node --check src/bankbot/api/static/login.js
+          node --check src/bankbot/api/static/review.js
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: Bb-CI-${{ github.run_id }}!test
+        ports: ['1433:1433']
+        options: >-
+          --health-cmd "SQLCMDPASSWORD=\"$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -Q 'SELECT 1' -b -o /dev/null"
+          --health-interval 5s --health-timeout 5s --health-retries 30 --health-start-period 20s
+      redis:
+        image: redis:8
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
+    env:
+      BANKBOT_TEST_DB_REQUIRED: 'true'
+      BANKBOT_TEST_DB_SERVER: 127.0.0.1
+      BANKBOT_TEST_DB_USER: sa
+      BANKBOT_TEST_DB_PASSWORD: Bb-CI-${{ github.run_id }}!test
+      BANKBOT_TEST_DB_TRUST_CERT: 'true'
+      BANKBOT_TEST_REDIS_REQUIRED: 'true'
+      BANKBOT_TEST_REDIS_URL: redis://127.0.0.1:6379/15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Instalar ODBC 18
+        run: |
+          if ! dpkg -s msodbcsql18 >/dev/null 2>&1; then
+            curl -fsSL https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb -o /tmp/msprod.deb
+            sudo dpkg -i /tmp/msprod.deb
+            sudo apt-get update
+            sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+          fi
+      - run: uv sync --locked
+      - run: uv run --no-sync pytest --cov --cov-report=term-missing:skip-covered
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked
+      - run: uv run --no-sync bankbot --version
+      - run: uv run --no-sync pytest tests/unit
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      image_id: ${{ steps.image.outputs.id }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Construir e iniciar BankBot
+        run: scripts/setup-local.sh
+      - name: Verificar migraciones, ODBC, Redis y el ciclo
+        id: image
+        run: |
+          docker compose exec -T api bankbot doctor
+          docker compose exec -T scheduler bankbot schedule tick
+          docker compose exec -T worker bankbot run
+          curl -fsS http://127.0.0.1:4318/readyz
+          echo "id=$(docker image inspect --format '{{.Id}}' bankbot:local)" >> "$GITHUB_OUTPUT"
+      - if: failure()
+        run: docker compose logs --tail 30 api worker migrate scheduler
+      - if: always()
+        run: docker compose down --volumes
+      - name: Bloquear vulnerabilidades altas y críticas con corrección disponible
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: bankbot:local
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Inventario de componentes
+        uses: anchore/sbom-action@v0
+        with:
+          image: bankbot:local
+          format: spdx-json
+          artifact-name: bankbot-sbom.spdx.json
+      - if: github.event_name == 'push'
+        run: docker save bankbot:local | gzip -1 > "$RUNNER_TEMP/bankbot.tar.gz"
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: bankbot-runtime
+          path: ${{ runner.temp }}/bankbot.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint, test, windows, docker]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: bankbot-runtime
+      - name: Publicar en GHCR la misma imagen verificada
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_ID: ${{ needs.docker.outputs.image_id }}
+        run: |
+          docker load -i bankbot.tar.gz
+          test "$(docker image inspect --format '{{.Id}}' bankbot:local)" = "$IMAGE_ID"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker tag bankbot:local "$repo:$GITHUB_SHA"
+          docker tag bankbot:local "$repo:latest"
+          docker push "$repo:$GITHUB_SHA"
+          docker push "$repo:latest"

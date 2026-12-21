@@ -33,11 +33,8 @@ def add_webhook(
 ) -> dict[str, Any]:
     if not url.startswith("https://") and not url.startswith("http://"):
         raise UserError("La URL del webhook debe ser http(s)")
-    company_id = None
-    if company_ruc:
-        from bankbot.application.companies import require_company
-
-        company_id = int(require_company(ctx.companies, company_ruc)["id"])
+    if company_ruc is not None:
+        raise UserError("Los webhooks por empresa requieren soporte multiempresa")
     secret = new_secret()
     with ctx.db.session() as session:
         hook = Webhook(
@@ -45,7 +42,7 @@ def add_webhook(
             url=url,
             secret=secret,
             events=_check_patterns(events),
-            company_id=company_id,
+            company_id=None,
             active=True,
             created_at=utcnow(),
         )

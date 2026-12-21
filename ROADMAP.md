@@ -4,7 +4,7 @@
 
 **Primer hito.** Un operador carga un extracto en la web, sigue el trabajo, resuelve las diferencias y descarga el reporte. Si se reinicia el worker o se repite la carga, el saldo y el número de movimientos se mantienen. El primer piloto funciona en modo de consulta y conciliación, con el envío de pagos desactivado.
 
-## Referencia y diagnóstico
+## Referencia y diagnóstico inicial
 
 Comparación del 21 de diciembre de 2026 con [InvoiceBot en `main`, revisión `9e7f30c`](https://github.com/ArcGabito/invoice-bot/tree/9e7f30cabe13e64794fb18ab591738469c173256). La referencia es la implementación Python de esa revisión. Los enlaces fijan el código consultado con `gh` para poder repetir la comparación.
 
@@ -17,6 +17,10 @@ Comparación del 21 de diciembre de 2026 con [InvoiceBot en `main`, revisión `9
 | [Imagen y procesos](https://github.com/ArcGabito/invoice-bot/blob/9e7f30cabe13e64794fb18ab591738469c173256/docker-compose.yml), [CI](https://github.com/ArcGabito/invoice-bot/blob/9e7f30cabe13e64794fb18ab591738469c173256/.github/workflows/ci.yml) y [operación](https://github.com/ArcGabito/invoice-bot/blob/9e7f30cabe13e64794fb18ab591738469c173256/docs/operacion.md) | Hay Caddyfile, script de Windows, copias SQL y telemetría parcial. Faltan imagen, Compose, workflows, Bicep y Helm. | Probar primero la instalación y recuperación en Linux local. Validar cada destino por separado. |
 
 **Línea base local.** Pasaron 16 pruebas unitarias y 4 de integración con SQL Server 2022, además de Ruff y formato. `mypy` detectó el acceso a `ctx.companies`. La suite actual no ejecuta un worker de Redis. Los hitos siguientes se marcan al reunir la evidencia de aceptación.
+
+### Avance de la plataforma
+
+El primer entorno local ya incorpora imagen Linux, Compose, SQL Server, Redis, registro de tareas, worker y programador. La API encola los ciclos y permite consultar su estado. Hay pruebas de integración con un worker real. Los webhooks que especifican empresa se rechazan hasta implementar el aislamiento. Consulta el [README](README.md) para la instalación y el [workflow](.github/workflows/ci.yml) para las validaciones. La tabla anterior describe el punto de partida previo a estos cambios.
 
 ## Arquitectura objetivo
 
@@ -79,7 +83,8 @@ Carpeta / SFTP ◄── worker de ingesta      │      scheduler o schedule ti
 - [ ] **0.2 · Tareas.** Crear el registro para `bot.cycle`, `inbox.collect`, `statements.import`, `invoicebot.sync`, `matching.run`, `reports.reconciliation`, `db.backup`, `jobs.purge`, `webhooks.sweep` y `webhooks.deliver`. Exponer `worker`, `scheduler`, `schedule tick`, `jobs` y `tasks` en Typer. Probar que toda programación apunta a una tarea registrada.
 - [ ] **0.3 · API.** Reemplazar el hilo local de ciclos por trabajos persistidos. Con Redis, `POST /api/v1/statements` y `POST /api/v1/runs` devuelven `202` y `job_id`. Conservar el `201` y el resumen de importación en modo inline. Aceptar `Idempotency-Key`, devolver el resultado previo y rechazar con `409` una clave reutilizada con otro contenido.
 - [ ] **0.4 · Operación.** Incorporar `/api/v1/tasks`, `/jobs`, `/jobs/{id}`, progreso SSE, reintento, cancelación y `/schedules` bajo el mismo prefijo. Mantener `/healthz`, ampliar `/readyz` a SQL, esquema, almacenamiento y Redis cuando corresponda. Proteger `/metrics`.
-- [ ] **0.5 · Linux y CI.** Dockerfile multietapa con uv fijado, ODBC 18 y usuario sin privilegios. Compose con migración, API, workers, scheduler, Redis persistente, volumen `/data`, Caddy y SQL Server opcional. GitHub Actions con `uv sync --locked`, Ruff, formato, mypy, pytest, SQL Server 2022, Redis 8 y prueba de la imagen.
+- [x] **0.5 · Linux y CI.** Dockerfile multietapa con uv fijado, ODBC 18 y usuario sin privilegios. Compose con migración, API, worker, scheduler, Redis persistente, volumen `/data` y SQL Server. GitHub Actions con `uv sync --locked`, Ruff, formato, mypy, pytest, SQL Server 2022, Redis 8 y prueba de la imagen.
+- [ ] **0.6 · VPS.** Añadir perfiles para Caddy y SQL Server externo. Probar HTTPS y restauración antes del piloto.
 
 **Aceptación.** Instalar desde cero y actualizar desde M002. Enviar dos veces el mismo archivo mientras Redis se interrumpe, recuperar el servicio y reiniciar un worker durante la ejecución. Verificar un solo efecto, historial consultable y el mismo reporte que en modo inline. Ejecutar dos ticks simultáneos y comprobar una sola ejecución por vencimiento.
 

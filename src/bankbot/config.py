@@ -51,6 +51,7 @@ class LogConfig:
 
 @dataclass(frozen=True)
 class BackupConfig:
+    on_cycle: bool
     dir: str | None
     retention: int
     interval_hours: int
@@ -339,6 +340,7 @@ def load_config(
             format=r.choice("BANKBOT_LOG_FORMAT", "text", ("text", "json")),
         ),
         backup=BackupConfig(
+            on_cycle=r.flag("BANKBOT_RUN_BACKUP", True),
             dir=r.text("BANKBOT_BACKUP_DIR"),
             retention=r.integer("BANKBOT_BACKUP_RETENTION", 14, 1, 1000),
             interval_hours=r.integer("BANKBOT_BACKUP_INTERVAL_HOURS", 24, 1, 24 * 365),

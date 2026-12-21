@@ -526,7 +526,7 @@ def db_init() -> None:
         out.line(
             f"Base de datos {ctx.config.db.name}: {'creada' if result.database_created else 'ya existía'}"
         )
-        migration = ctx.ensure_schema()
+        migration = ctx.ensure_schema(migrate=True)
         out.line(
             f"Migraciones aplicadas: {', '.join(migration.applied) if migration and migration.applied else 'ninguna (al día)'}"
         )
@@ -539,7 +539,7 @@ def db_init() -> None:
 @db_app.command("migrate")
 def db_migrate() -> None:
     def command(ctx: AppContext, out: Out) -> int:
-        migration = ctx.ensure_schema()
+        migration = ctx.ensure_schema(migrate=True)
         out.line(
             f"Migraciones aplicadas: {', '.join(migration.applied) if migration and migration.applied else 'ninguna (al día)'}"
         )
@@ -696,6 +696,7 @@ def doctor() -> None:
             return f"esquema v{info['current']}"
 
         check("Esquema", schema)
+        check("Cola", ctx.queue.ping)
         if ctx.config.invoicebot.url:
 
             def invoicebot_check() -> str:
@@ -705,6 +706,65 @@ def doctor() -> None:
 
             check("InvoiceBot", invoicebot_check)
         return ExitCode.OK if ok else ExitCode.GENERAL_ERROR
+
+    _run(command)
+
+
+@app.command()
+def worker(
+    queues: str = "ingest,match,default",
+    threads: Annotated[int | None, typer.Option(min=1, max=64)] = None,
+) -> None:
+    """Atiende las colas indicadas de Dramatiq con Redis."""
+    from bankbot.application.jobs import QUEUES
+    from bankbot.infrastructure.queue.redis_queue import RedisQueue, run_worker
+
+    def command(ctx: AppContext, out: Out) -> int:
+        selected = [q.strip() for q in queues.split(",")]
+        if set(selected).difference(QUEUES):
+            raise ConfigError(f"Colas válidas: {', '.join(QUEUES)}")
+        if not isinstance(ctx.queue, RedisQueue):
+            raise ConfigError("El worker requiere BANKBOT_REDIS_URL y backend redis")
+        ctx.ensure_schema(migrate=False)
+        ctx.queue.ping()
+        run_worker(
+            ctx.queue,
+            queues=selected,
+            threads=threads or ctx.config.queue.worker_threads,
+            logger=ctx.logger,
+        )
+        return ExitCode.OK
+
+    _run(command)
+
+
+@app.command()
+def scheduler() -> None:
+    """Encola tareas programadas y reenvía trabajos pendientes."""
+    from bankbot.application.scheduler import run_scheduler
+
+    def command(ctx: AppContext, out: Out) -> int:
+        ctx.ensure_schema(migrate=False)
+        run_scheduler(ctx)
+        return ExitCode.OK
+
+    _run(command)
+
+
+schedule_app = typer.Typer(no_args_is_help=True)
+app.add_typer(schedule_app, name="schedule")
+
+
+@schedule_app.command("tick")
+def schedule_tick() -> None:
+    """Ejecuta una iteración del programador."""
+    from bankbot.application.scheduler import tick
+
+    def command(ctx: AppContext, out: Out) -> int:
+        outcome = tick(ctx)
+        out.data(outcome.as_dict())
+        out.line(json.dumps(outcome.as_dict(), ensure_ascii=False))
+        return ExitCode.GENERAL_ERROR if outcome.errors else ExitCode.OK
 
     _run(command)
 

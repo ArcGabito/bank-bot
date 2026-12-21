@@ -64,6 +64,7 @@ def init_database(db: DbConfig, env: Mapping[str, str]) -> InitResult:
             if not result.azure:
                 # Lecturas sin bloquear escrituras: el bot y la API trabajan a la vez.
                 conn.exec_driver_sql(
+                    f"IF EXISTS (SELECT 1 FROM sys.databases WHERE name=N'{database}' AND is_read_committed_snapshot_on=0) "
                     f"ALTER DATABASE [{database}] SET READ_COMMITTED_SNAPSHOT ON "
                     "WITH ROLLBACK IMMEDIATE"
                 )

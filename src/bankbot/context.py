@@ -265,8 +265,10 @@ class AppContext:
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(self.reconciliation_report(month))
                     summary["report"] = str(path)
-                if not self.db.is_azure_sql() and is_backup_due(
-                    self.db, config.backup.interval_hours
+                if (
+                    config.backup.on_cycle
+                    and not self.db.is_azure_sql()
+                    and is_backup_due(self.db, config.backup.interval_hours)
                 ):
                     summary["backup"] = create_backup(
                         self.db, config.backup.dir, retention=config.backup.retention
@@ -296,5 +298,9 @@ class AppContext:
             return RunResult(run_id, status, code, summary, error)
 
     def close(self) -> None:
+        if "redis" in self.__dict__ and self.redis is not None:
+            self.redis.close()
+        if "http" in self.__dict__:
+            self.http.close()
         if "db" in self.__dict__:
             self.db.dispose()
