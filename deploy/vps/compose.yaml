@@ -15,8 +15,13 @@ x-runtime: &runtime
   stop_grace_period: 90s
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]
+  # Solo la API copia los directorios de la imagen al volumen vacío.
   volumes:
-    - data:/data
+    - type: volume
+      source: data
+      target: /data
+      volume:
+        nocopy: true
   depends_on:
     redis: {condition: service_healthy}
   environment:
@@ -68,6 +73,8 @@ services:
   api:
     <<: *runtime
     command: ["serve"]
+    volumes:
+      - data:/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=4)"]
       interval: 15s
