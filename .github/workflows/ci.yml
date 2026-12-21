@@ -70,15 +70,13 @@ jobs:
       - run: uv sync --locked
       - run: uv run --no-sync pytest --cov --cov-report=term-missing:skip-covered
 
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 15
+  cloud:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-      - run: uv sync --locked
-      - run: uv run --no-sync bankbot --version
-      - run: uv run --no-sync pytest tests/unit
+      - name: Validar VPS Linux, Caddy y Azure Container Apps
+        run: scripts/check-deploy.sh
 
   docker:
     runs-on: ubuntu-24.04
@@ -92,6 +90,7 @@ jobs:
       - name: Verificar migraciones, ODBC, Redis y el ciclo
         id: image
         run: |
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' bankbot:local)" = linux/amd64
           docker compose exec -T api bankbot doctor
           docker compose exec -T scheduler bankbot schedule tick
           docker compose exec -T worker bankbot run
@@ -127,7 +126,7 @@ jobs:
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint, test, windows, docker]
+    needs: [lint, test, cloud, docker]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

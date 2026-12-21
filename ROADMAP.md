@@ -14,7 +14,7 @@ Comparación del 21 de diciembre de 2026 con [InvoiceBot en `main`, revisión `9
 | [Registro de tareas](https://github.com/ArcGabito/invoice-bot/blob/9e7f30cabe13e64794fb18ab591738469c173256/src/invoicebot/application/tasks.py) y ejecución distribuida | [M002](src/bankbot/infrastructure/db/migrations.py) ya crea `jobs`, `schedules`, `outbox_events`, `webhooks` y `webhook_deliveries`. Hay código de Redis, Dramatiq y cron. [AppContext](src/bankbot/context.py) importa `application.tasks`, que falta. | Conectar tareas, comandos y API. `POST /statements` procesa en línea y `POST /runs` crea un hilo local. |
 | [Administración](https://github.com/ArcGabito/invoice-bot/blob/9e7f30cabe13e64794fb18ab591738469c173256/docs/administracion.md) y [aislamiento por empresa](https://github.com/ArcGabito/invoice-bot/blob/9e7f30cabe13e64794fb18ab591738469c173256/docs/seguridad-y-empresas.md) | Hay revisión web, usuarios, sesiones, claves y un adaptador OIDC. Faltan `application.companies` y `AppContext.companies`, que usa [add_webhook](src/bankbot/application/integrations.py). | Completar empresas, cuentas, permisos, políticas SQL y panel de administración. |
 | [Cuentas por pagar](https://github.com/ArcGabito/invoice-bot/blob/9e7f30cabe13e64794fb18ab591738469c173256/docs/cuentas-por-pagar.md) | `InvoiceBotClient` consume un CSV mensual de `/api/v1/exports`. [El motor](src/bankbot/domain/matching.py) ya propone pagos agrupados y parciales por referencia. | Incorporar saldos pendientes y confirmación por API. Probar concurrencia, diferencias y reversos. |
-| [Imagen y procesos](https://github.com/ArcGabito/invoice-bot/blob/9e7f30cabe13e64794fb18ab591738469c173256/docker-compose.yml), [CI](https://github.com/ArcGabito/invoice-bot/blob/9e7f30cabe13e64794fb18ab591738469c173256/.github/workflows/ci.yml) y [operación](https://github.com/ArcGabito/invoice-bot/blob/9e7f30cabe13e64794fb18ab591738469c173256/docs/operacion.md) | Hay Caddyfile, script de Windows, copias SQL y telemetría parcial. Faltan imagen, Compose, workflows, Bicep y Helm. | Probar primero la instalación y recuperación en Linux local. Validar cada destino por separado. |
+| [Imagen y procesos](https://github.com/ArcGabito/invoice-bot/blob/9e7f30cabe13e64794fb18ab591738469c173256/docker-compose.yml), [CI](https://github.com/ArcGabito/invoice-bot/blob/9e7f30cabe13e64794fb18ab591738469c173256/.github/workflows/ci.yml) y [operación](https://github.com/ArcGabito/invoice-bot/blob/9e7f30cabe13e64794fb18ab591738469c173256/docs/operacion.md) | Hay Caddyfile, copias SQL y telemetría parcial. Faltan imagen, Compose, workflows, Bicep y Helm. | Probar primero la instalación y recuperación en Linux local. Validar cada destino por separado. |
 
 **Línea base local.** Pasaron 16 pruebas unitarias y 4 de integración con SQL Server 2022, además de Ruff y formato. `mypy` detectó el acceso a `ctx.companies`. La suite actual no ejecuta un worker de Redis. Los hitos siguientes se marcan al reunir la evidencia de aceptación.
 
@@ -24,7 +24,7 @@ El primer entorno local ya incorpora imagen Linux, Compose, SQL Server, Redis, r
 
 ## Arquitectura objetivo
 
-Una aplicación modular, una imagen Linux versionada y varios procesos independientes. Cada bot conserva su propia base, credenciales y ciclo de despliegue. Las integraciones se hacen por API y eventos.
+Una aplicación modular, una imagen Linux amd64 versionada y varios procesos independientes. Los destinos prioritarios son VPS Linux y Azure Container Apps. Cada bot conserva su propia base, credenciales y ciclo de despliegue. Las integraciones se hacen por API y eventos.
 
 ```text
 Operador / ERP / email-bot ── HTTPS ──► FastAPI   /admin  /  /api/v1
@@ -68,7 +68,7 @@ Carpeta / SFTP ◄── worker de ingesta      │      scheduler o schedule ti
 | `bankbot worker --queues match` | Conciliación intensiva, equivalente al proceso especializado de InvoiceBot | Escalado independiente, exclusión por empresa y cuenta |
 | `bankbot worker --queues payments` | Preparación y exportación de lotes en la fase 5 | Identidad separada, permisos mínimos y exclusión por lote |
 | `bankbot scheduler` o `bankbot schedule tick` | Evaluar cron, recuperar trabajos pendientes y reintentar entregas | Servicio continuo o tarea programada, con el candado SQL de [scheduler.py](src/bankbot/application/scheduler.py) |
-| `bankbot run` | Ciclo local, pruebas y compatibilidad con Windows | `BANKBOT_QUEUE_BACKEND=inline` sin dependencia de Redis |
+| `bankbot run` | Ciclo local y pruebas en Linux | `BANKBOT_QUEUE_BACKEND=inline` sin dependencia de Redis |
 
 - **Persistencia.** Guardar el archivo en almacenamiento compartido con huella y permisos por empresa. Registrar en SQL su referencia y el trabajo antes de publicar su ID. Detectar archivos huérfanos y trabajos sin publicar al recuperar el servicio.
 - **Reintentos.** Asumir entrega al menos una vez. Usar claves únicas por empresa, operación y referencia, transacciones y control de concurrencia. Registrar intento, error, próxima ejecución y resultado. Separar fallos transitorios de archivos inválidos.
@@ -84,7 +84,8 @@ Carpeta / SFTP ◄── worker de ingesta      │      scheduler o schedule ti
 - [ ] **0.3 · API.** Reemplazar el hilo local de ciclos por trabajos persistidos. Con Redis, `POST /api/v1/statements` y `POST /api/v1/runs` devuelven `202` y `job_id`. Conservar el `201` y el resumen de importación en modo inline. Aceptar `Idempotency-Key`, devolver el resultado previo y rechazar con `409` una clave reutilizada con otro contenido.
 - [ ] **0.4 · Operación.** Incorporar `/api/v1/tasks`, `/jobs`, `/jobs/{id}`, progreso SSE, reintento, cancelación y `/schedules` bajo el mismo prefijo. Mantener `/healthz`, ampliar `/readyz` a SQL, esquema, almacenamiento y Redis cuando corresponda. Proteger `/metrics`.
 - [x] **0.5 · Linux y CI.** Dockerfile multietapa con uv fijado, ODBC 18 y usuario sin privilegios. Compose con migración, API, worker, scheduler, Redis persistente, volumen `/data` y SQL Server. GitHub Actions con `uv sync --locked`, Ruff, formato, mypy, pytest, SQL Server 2022, Redis 8 y prueba de la imagen.
-- [ ] **0.6 · VPS.** Añadir perfiles para Caddy y SQL Server externo. Probar HTTPS y restauración antes del piloto.
+- [x] **0.6 · Plantillas Linux.** Separar el [Compose para VPS](docs/despliegue-vps.md) con Caddy y SQL Server externo del entorno local. Compilar la [plantilla de Azure Container Apps](docs/despliegue-azure.md) y comprobar ambos destinos en CI.
+- [ ] **0.7 · Ensayo en destino.** Verificar certificados, red privada, permisos, persistencia, migración y recuperación en cada entorno antes del piloto.
 
 **Aceptación.** Instalar desde cero y actualizar desde M002. Enviar dos veces el mismo archivo mientras Redis se interrumpe, recuperar el servicio y reiniciar un worker durante la ejecución. Verificar un solo efecto, historial consultable y el mismo reporte que en modo inline. Ejecutar dos ticks simultáneos y comprobar una sola ejecución por vencimiento.
 
@@ -160,7 +161,7 @@ La preparación operativa comienza en la fase 0. La validación de recuperación
 | --- | --- | --- |
 | VPS Linux | Compose, Caddy, Redis con AOF y política `noeviction`, SQL Server local o externo y volúmenes persistentes | Instalar, migrar, actualizar y recuperar una versión anterior con base y archivos coherentes. |
 | Azure Container Apps | Bicep, Azure SQL, identidad administrada, Key Vault, Azure Files, Redis administrado, workers con KEDA y jobs de migración y cron | Compilar Bicep en CI. En una instalación de prueba, validar identidad, conectividad, escalado y reversión de revisión. |
-| Kubernetes | Chart Helm para API, workers, programador y migración con SQL y Redis externos y volumen compartido | Ejecutar `helm lint` y `helm template`. Probar instalación, actualización gradual y recuperación en un clúster de prueba. |
+| Kubernetes (opcional, posterior a VPS y Azure) | Chart Helm para API, workers, programador y migración con SQL y Redis externos y volumen compartido | Ejecutar `helm lint` y `helm template`. Probar instalación, actualización gradual y recuperación en un clúster de prueba. |
 
 - [ ] Publicar una imagen de GHCR identificada por digest con SBOM, Trivy y Dependabot. Validar Compose, Bicep y Helm en CI. Configurar despliegue de Azure mediante OIDC y separar credenciales de migración, aplicación y pagos.
 - [ ] Correlacionar solicitudes, trabajos, ciclos y entregas con OpenTelemetry. Añadir métricas Prometheus y alertas de cola detenida, trabajos fallidos, extractos faltantes, descuadres y pagos sin acuse. Evitar datos bancarios en métricas y trazas.

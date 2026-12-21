@@ -13,7 +13,7 @@ git switch -c feat/mi-cambio
 uv sync --locked
 ```
 
-Se usa Python 3.13. En Linux instala el gestor unixODBC y el controlador Microsoft ODBC 18 para SQL Server. Para probar el sistema completo con Docker sigue el [inicio rápido](README.md#inicio-rápido). Los puertos de SQL Server y Redis quedan en la red interna de Compose.
+La aplicación se entrega en contenedores Linux amd64 para VPS y Azure Container Apps. Se usa Python 3.13. En Linux instala el gestor unixODBC y el controlador Microsoft ODBC 18 para SQL Server. Para probar el sistema completo con Docker sigue el [inicio rápido](README.md#inicio-rápido). Los puertos de SQL Server y Redis quedan en la red interna de Compose.
 
 ## Comprobar los cambios
 
@@ -23,6 +23,8 @@ uv run ruff format --check .
 uv run mypy
 uv run pytest tests/unit
 ```
+
+Cuando modifiques los despliegues, ejecuta `scripts/check-deploy.sh` con Docker Compose y Bicep o Azure CLI instalados. El control `cloud` valida el Compose de VPS, Caddy y la compilación de Bicep sin crear recursos.
 
 Para integración usa un SQL Server **exclusivo de pruebas** con permisos de creación y eliminación de bases. Configura las variables siguientes en tu terminal. Los valores de conexión SQL también pueden ir en `.env.test`, ignorado por Git.
 
@@ -45,6 +47,6 @@ Pytest crea y elimina una base con nombre aleatorio y usa un espacio de claves d
 1. Mantén las reglas financieras en `domain`, los casos de uso en `application` y los adaptadores en `infrastructure`. Trabaja en céntimos y distingue las monedas.
 2. Añade una prueba reproducible del cambio. En importaciones comprueba duplicados y en conciliaciones comprueba saldos y reversos. Para cambios de esquema crea una migración incremental y documenta la recuperación.
 3. Si cambias dependencias, actualiza `pyproject.toml` y `uv.lock` juntos con uv. Revisa `git diff --cached` y excluye credenciales, extractos, informes y copias.
-4. Abre un PR hacia `main` con el problema, la solución, las pruebas y el impacto operativo. Actualiza la rama, resuelve las conversaciones y espera los controles `lint`, `test`, `windows` y `docker`. Usa squash o rebase para mantener el historial lineal.
+4. Abre un PR hacia `main` con el problema, la solución, las pruebas y el impacto operativo. Actualiza la rama, resuelve las conversaciones y espera los controles `lint`, `test`, `cloud` y `docker`. Usa squash o rebase para mantener el historial lineal.
 
 Las contribuciones se distribuyen bajo la [licencia MIT](LICENSE.md).

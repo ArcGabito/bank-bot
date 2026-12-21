@@ -236,10 +236,26 @@ class TestOpenItemsAndReports:
     def test_config_accepts_ssms_connection_string(self):
         config = load_config(
             {
-                "BANKBOT_DB_CONNECTION_STRING": r"Data Source=TUF-F16\GABODB;Integrated Security=True;TrustServerCertificate=True"
+                "BANKBOT_DB_CONNECTION_STRING": r"Data Source=DBHOST\TEST;Integrated Security=True;TrustServerCertificate=True"
             }
         )
         from bankbot.infrastructure.db.connection import build_target
 
         target = build_target(config.db, config.env)
         assert target.auth == "windows" and target.database == "bankbot"
+
+    def test_sql_default_and_azure_managed_identity(self):
+        from bankbot.infrastructure.db.connection import build_target
+
+        assert load_config({}).db.auth == "sql"
+        env = {
+            "BANKBOT_DB_AUTH": "managed-identity",
+            "BANKBOT_DB_SERVER": "test.database.windows.net",
+            "BANKBOT_DB_MI_CLIENT_ID": "identity-client-id",
+        }
+        target = build_target(load_config(env).db, env)
+        assert "AUTHENTICATION=ActiveDirectoryMsi" in target.connection_string
+        assert "UID=identity-client-id" in target.connection_string
+        assert "PWD=" not in target.connection_string
+        assert "ENCRYPT=yes" in target.connection_string
+        assert "TRUSTSERVERCERTIFICATE=no" in target.connection_string
