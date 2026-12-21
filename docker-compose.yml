@@ -1,0 +1,109 @@
+name: bankbot
+
+x-db: &db
+  BANKBOT_DB_SERVER: sqlserver
+  BANKBOT_DB_USER: bankbot_app
+  BANKBOT_DB_PASSWORD: ${BANKBOT_DB_PASSWORD:?Ejecuta scripts/setup-local.sh}
+  BANKBOT_DB_TRUST_CERT: "true"
+
+x-app: &app
+  image: ${BANKBOT_IMAGE:-bankbot:local}
+  restart: unless-stopped
+  stop_grace_period: 90s
+  volumes:
+    - bankbot-data:/data
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+    redis: {condition: service_healthy}
+  environment:
+    <<: *db
+    BANKBOT_AUTO_MIGRATE: "false"
+    BANKBOT_QUEUE_BACKEND: redis
+    BANKBOT_REDIS_URL: redis://:${REDIS_PASSWORD:?Falta REDIS_PASSWORD}@redis:6379/0
+    BANKBOT_TIMEZONE: ${BANKBOT_TIMEZONE:-America/Lima}
+    BANKBOT_DEFAULT_CURRENCY: ${BANKBOT_DEFAULT_CURRENCY:-PEN}
+    BANKBOT_MATCH_AUTO_CONFIRM: ${BANKBOT_MATCH_AUTO_CONFIRM:-0.95}
+    BANKBOT_INVOICEBOT_URL: ${BANKBOT_INVOICEBOT_URL:-}
+    BANKBOT_INVOICEBOT_API_KEY: ${BANKBOT_INVOICEBOT_API_KEY:-}
+    BANKBOT_INVOICEBOT_MONTHS: ${BANKBOT_INVOICEBOT_MONTHS:-3}
+    BANKBOT_SCHEDULE_CYCLE: "${BANKBOT_SCHEDULE_CYCLE:-*/30 * * * *}"
+    BANKBOT_SCHEDULE_MATCH: "off"
+    BANKBOT_SCHEDULE_COLLECT: "off"
+    BANKBOT_SCHEDULE_REPORT: "off"
+    BANKBOT_SCHEDULE_INVOICEBOT: "off"
+    BANKBOT_SCHEDULE_BACKUP: "off"
+    BANKBOT_RUN_BACKUP: "false"
+  healthcheck:
+    test: ["CMD", "python", "-c", "from bankbot.context import AppContext; ctx=AppContext(); ctx.ensure_schema(migrate=False); ctx.queue.ping(); ctx.close()"]
+    interval: 45s
+    start_period: 20s
+    timeout: 10s
+    retries: 3
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Falta MSSQL_SA_PASSWORD}
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", 'SQLCMDPASSWORD="$$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -Q "SELECT 1" -b -o /dev/null']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Falta REDIS_PASSWORD}
+    command: ["sh", "-ec", 'exec docker-entrypoint.sh redis-server --requirepass "$$REDISCLI_AUTH" --appendonly yes --maxmemory-policy noeviction']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: ${BANKBOT_IMAGE:-bankbot:local}
+    build: .
+    command: ["db", "init"]
+    depends_on:
+      sqlserver: {condition: service_healthy}
+    environment:
+      <<: *db
+      BANKBOT_DB_ADMIN_USER: sa
+      BANKBOT_DB_ADMIN_PASSWORD: ${MSSQL_SA_PASSWORD}
+    healthcheck:
+      disable: true
+
+  api:
+    <<: *app
+    command: ["serve"]
+    ports:
+      - "127.0.0.1:${BANKBOT_PORT:-4318}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    <<: *app
+    command: ["worker", "--queues", "ingest,match,default"]
+
+  scheduler:
+    <<: *app
+    command: ["scheduler"]
+
+volumes:
+  bankbot-data:
+  redis-data:
+  sql-data:
