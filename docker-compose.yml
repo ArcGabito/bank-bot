@@ -10,8 +10,13 @@ x-app: &app
   image: ${BANKBOT_IMAGE:-bankbot:local}
   restart: unless-stopped
   stop_grace_period: 90s
+  # Solo la API copia los directorios de la imagen al volumen vacío.
   volumes:
-    - bankbot-data:/data
+    - type: volume
+      source: bankbot-data
+      target: /data
+      volume:
+        nocopy: true
   depends_on:
     migrate: {condition: service_completed_successfully}
     redis: {condition: service_healthy}
@@ -87,6 +92,8 @@ services:
   api:
     <<: *app
     command: ["serve"]
+    volumes:
+      - bankbot-data:/data
     ports:
       - "127.0.0.1:${BANKBOT_PORT:-4318}:8000"
     healthcheck:
