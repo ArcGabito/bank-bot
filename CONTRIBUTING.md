@@ -17,6 +17,8 @@ La aplicación se entrega en contenedores Linux amd64 para VPS y Azure Container
 
 ## Comprobar los cambios
 
+Para cambios en la interfaz, sigue la [guía de diseño de BankBot](DESIGN.md). Comprueba el foco con teclado, la lectura de importes y los estados de carga, error y lista vacía en los [tamaños de pantalla de referencia](DESIGN.md#comprobación-visual).
+
 ```bash
 uv run ruff check .
 uv run ruff format --check .

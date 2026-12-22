@@ -92,7 +92,7 @@ Carpeta / SFTP ◄── worker de ingesta      │      scheduler o schedule ti
 ### Fase 1 · Administración, multiempresa y control de acceso
 
 - [ ] Incorporar `bank_accounts` y pertenencia a empresas en extractos, movimientos, partidas, asignaciones, trabajos, suscripciones, auditoría y reportes. Migrar datos históricos con un mapa de cuentas validado. Bloquear registros ambiguos hasta que un administrador los asigne.
-- [ ] Implementar `/admin` con alta inicial mediante token de un solo uso, usuarios, empresas, cuentas, permisos, claves, conexiones, calendarios, trabajos y diagnóstico. Conectar OIDC para Microsoft y Google. Aplicar CSRF y límites de peticiones.
+- [ ] Implementar `/admin` según la [guía de diseño del panel](DESIGN.md#administración-del-bot), con alta inicial mediante token de un solo uso, usuarios, empresas, cuentas, permisos, claves, conexiones, calendarios, trabajos y diagnóstico. Conectar OIDC para Microsoft y Google. Aplicar CSRF y límites de peticiones.
 - [ ] Definir permisos por empresa y cuenta para tesorería, aprobador, contabilidad, cobranzas, auditor y administrador. Aplicar Row-Level Security de SQL Server y limpiar el contexto al reutilizar conexiones. Restringir claves de servicio por capacidad y empresa.
 - [ ] Cifrar cuentas y CCI, enmascarar pantallas, exportaciones y logs según permisos y auditar cambios con actor, motivo y valores protegidos. Exigir un segundo responsable para cambios de beneficiarios y conciliaciones manuales sensibles.
 
