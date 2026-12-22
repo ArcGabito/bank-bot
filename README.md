@@ -2,12 +2,9 @@
 
 ![BankBot · Automatización de Tesorería](docs/WALLPAPER.png)
 
-[![CI](https://github.com/ArcGabito/bank-bot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ArcGabito/bank-bot/actions/workflows/ci.yml)
-[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green)](LICENSE.md)
-
 **Aplicación web de conciliación bancaria para empresas peruanas.** BankBot importa movimientos de bancos y partidas de cuentas por cobrar o pagar, propone coincidencias y genera un informe de conciliación en Excel. Tesorería puede confirmar, rechazar o deshacer decisiones desde el navegador.
 
-[Inicio rápido](#inicio-rápido) · [Arquitectura](#arquitectura) · [API REST](#api-rest) · [Guía de contribución](CONTRIBUTING.md) · [Seguridad](SECURITY.md) · [Plan empresarial](ROADMAP.md)
+[Inicio rápido](#inicio-rápido) · [Arquitectura](#arquitectura) · [API REST](#api-rest) · [Diseño del panel web](DESIGN.md) · [Guía de contribución](CONTRIBUTING.md) · [Seguridad](SECURITY.md) · [Plan empresarial](ROADMAP.md)
 
 ## Estado del producto
 
