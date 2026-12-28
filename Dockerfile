@@ -1,5 +1,5 @@
 FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
-FROM python:3.13-slim-trixie AS build
+FROM python:3.15-slim-trixie AS build
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
 WORKDIR /src
@@ -8,7 +8,7 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-ins
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-editable
 
-FROM python:3.13-slim-trixie
+FROM python:3.15-slim-trixie
 LABEL org.opencontainers.image.source="https://github.com/ArcGabito/bank-bot" \
       org.opencontainers.image.licenses="MIT"
 RUN python -m pip uninstall -y pip && rm -rf /usr/local/lib/python*/ensurepip \
